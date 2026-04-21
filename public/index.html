@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#004182" />
+  <title>SMK R1/P6/H1/H2 Hlásenia nezhôd</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f2f6fb;
+      --card: #ffffff;
+      --card-2: #f7fbff;
+      --text: #102033;
+      --muted: #5f7288;
+      --border: #dbe6f0;
+      --primary: rgb(0,65,130);
+      --primary-2: #0a4f96;
+      --primary-3: #eaf3ff;
+      --danger: #c62828;
+      --danger-2: #8f1f1f;
+      --success: #1a7f37;
+      --warning: #b96d00;
+      --shadow: 0 14px 36px rgba(0, 65, 130, 0.12);
+      --radius: 22px;
+      --radius-sm: 15px;
+      --nav-h: 88px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: linear-gradient(180deg, #eef5fc 0%, #f7f9fc 100%); color: var(--text); font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif; }
+    body { min-height: 100vh; }
+    img { max-width: 100%; display: block; }
+    button, input, textarea, select { font: inherit; }
+
+    .app-shell {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: calc(env(safe-area-inset-top) + 12px) 14px calc(var(--nav-h) + env(safe-area-inset-bottom) + 20px);
+    }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .logo-wrap {
+      width: 70px;
+      height: 70px;
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(0, 65, 130, 0.08);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      flex: 0 0 auto;
+      padding: 6px;
+    }
+    .logo-wrap img { width: 100%; height: 100%; object-fit: contain; }
+    .brand-text { min-width: 0; }
+    .eyebrow { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; font-weight: 800; }
+    h1, h2, h3, h4 { margin: 0; line-height: 1.15; }
+    h1 { font-size: clamp(1.4rem, 2vw, 1.95rem); }
+    h2 { font-size: clamp(1.18rem, 2vw, 1.5rem); }
+    h3 { font-size: 1rem; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin-top: 6px; max-width: 72ch; line-height: 1.45; }
+
+    .page-card, .hero-card, .preview-card, .footer-card {
+      background: var(--card);
+      border: 1px solid rgba(0, 65, 130, 0.08);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .hero-card {
+      padding: 22px;
+      background:
+        radial-gradient(circle at top right, rgba(0, 65, 130, 0.08), transparent 35%),
+        radial-gradient(circle at bottom left, rgba(0, 65, 130, 0.05), transparent 35%),
+        var(--card);
+      margin-bottom: 16px;
+    }
+
+    .page-card { padding: 18px; margin-bottom: 16px; }
+
+    .section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-head .meta { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
+    .pill { border-radius: 999px; padding: 8px 12px; background: var(--primary-3); color: var(--primary); font-size: 0.8rem; font-weight: 800; white-space: nowrap; border: 1px solid #cfe3fb; }
+    .grid { display: grid; gap: 14px; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 780px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } .topbar { align-items: flex-start; } }
+
+    .field { display: flex; flex-direction: column; gap: 8px; }
+    .field label { font-size: 0.92rem; font-weight: 800; }
+    .hint, .microcopy { font-size: 0.84rem; color: var(--muted); line-height: 1.45; }
+    .required::after { content: " *"; color: var(--danger); }
+
+    input[type="text"], input[type="number"], input[type="datetime-local"], textarea, select {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 14px;
+      background: #fff;
+      color: var(--text);
+      min-height: 52px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    }
+
+    textarea { min-height: 128px; resize: vertical; }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: #77a8dd; box-shadow: 0 0 0 4px rgba(0,65,130,0.10); }
+
+    .buttons-grid { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 780px) { .buttons-grid { grid-template-columns: 1fr; } }
+
+    .choice-btn, .btn {
+      border: 0;
+      border-radius: 16px;
+      padding: 14px 16px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.2s ease, box-shadow 0.2s ease, opacity .2s ease;
+    }
+    .choice-btn:hover, .btn:hover { filter: brightness(1.03); }
+    .choice-btn:active, .btn:active { transform: translateY(1px) scale(0.997); }
+    .btn[disabled], .nav-btn[disabled] { cursor: not-allowed; opacity: .45; filter: grayscale(.2); }
+
+    .choice-btn { min-height: 84px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; box-shadow: var(--shadow); }
+    .choice-btn small { font-size: 0.84rem; font-weight: 600; opacity: 0.96; }
+    .choice-katalog { background: linear-gradient(135deg, rgb(0,65,130), #0b5ba9); color: #fff; }
+    .choice-vystraha { background: linear-gradient(135deg, #8c2f0a, #c85a1a); color: #fff; }
+    .choice-opl { background: linear-gradient(135deg, #136331, #1a8d45); color: #fff; }
+
+    .btn-primary { background: linear-gradient(135deg, rgb(0,65,130), #0b5ba9); color: #fff; }
+    .btn-secondary { background: #eff6fd; color: var(--primary); border: 1px solid #cfe0f3; }
+    .btn-danger { background: linear-gradient(135deg, #a51d1d, #d83a3a); color: #fff; }
+    .btn-success { background: linear-gradient(135deg, #166534, #15803d); color: #fff; }
+    .btn-warning { background: linear-gradient(135deg, #b66a00, #d18a18); color: #fff; }
+    .btn-muted { background: #f6f8fb; color: var(--text); border: 1px solid var(--border); }
+    .btn-full { width: 100%; }
+
+    .stack-actions { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
+    @media (max-width: 640px) { .stack-actions { grid-template-columns: 1fr; } }
+
+    .danger-hold-btn {
+      margin-top: 12px;
+      width: 100%;
+      border: 0;
+      border-radius: 20px 20px 28px 28px;
+      padding: 16px 18px;
+      background: linear-gradient(135deg, #991b1b, #d32f2f);
+      color: #fff;
+      font-weight: 900;
+      letter-spacing: .01em;
+      box-shadow: 0 10px 24px rgba(153, 27, 27, 0.18);
+      position: relative;
+      overflow: hidden;
+    }
+    .danger-hold-btn small { display: block; font-size: .82rem; font-weight: 600; opacity: .92; margin-top: 4px; }
+    .danger-hold-btn .hold-bar { position: absolute; left: 0; bottom: 0; height: 5px; width: 0%; background: rgba(255,255,255,.9); transition: width .08s linear; }
+
+    .upload-box { border: 1px dashed #96b2cf; background: #f7fbff; border-radius: 18px; padding: 14px; }
+    .upload-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .preview-gallery { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); margin-top: 12px; }
+    .preview-thumb { position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 1 / 1; background: #eaf1f8; border: 1px solid #cfe0f3; }
+    .preview-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .preview-thumb button { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 999px; border: 0; background: rgba(0, 0, 0, 0.64); color: #fff; cursor: pointer; font-weight: 700; }
+
+    .mail-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: stretch; }
+    .fixed-domain { display: flex; align-items: center; justify-content: center; min-width: 168px; padding: 0 14px; border-radius: 14px; background: #eef5fb; border: 1px solid #d2e2f2; font-weight: 700; color: var(--primary); }
+    @media (max-width: 640px) { .mail-row { grid-template-columns: 1fr; } .fixed-domain { min-height: 52px; justify-content: flex-start; } }
+
+    .preview-card { padding: 0; overflow: hidden; margin-top: 18px; }
+    .report-sheet { background: white; padding: 24px; }
+    .report-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-bottom: 16px; border-bottom: 2px solid #d9e2ec; margin-bottom: 18px; }
+    .report-brand { display: flex; align-items: center; gap: 14px; }
+    .report-logo { width: 76px; height: 76px; border-radius: 14px; overflow: hidden; border: 1px solid #d9e2ec; display: grid; place-items: center; background: #fff; padding: 6px; }
+    .report-title { font-size: 1.25rem; font-weight: 900; }
+    .report-subtitle { color: var(--muted); margin-top: 4px; font-size: 0.95rem; }
+    .report-tag { border-radius: 999px; padding: 10px 14px; background: #edf5ff; color: var(--primary); font-weight: 800; font-size: 0.9rem; border: 1px solid #d7e5f2; }
+    .report-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .report-item { padding: 14px; border-radius: 16px; background: #f7fbff; border: 1px solid #dbe7f2; }
+    .report-item b { display: block; margin-bottom: 6px; font-size: 0.86rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .report-block { padding: 16px; border-radius: 16px; border: 1px solid #dbe7f2; margin-bottom: 14px; background: #fff; }
+    .report-block h4 { margin: 0 0 10px 0; font-size: 0.98rem; color: var(--primary); }
+    .report-text { white-space: pre-wrap; line-height: 1.55; }
+    .report-photos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+    .report-photos figure { margin: 0; border-radius: 14px; overflow: hidden; background: #f8fbff; border: 1px solid #dbe7f2; }
+    .report-photos img { width: 100%; height: 170px; object-fit: cover; background: #eef3f8; }
+    .report-photos figcaption { padding: 8px 10px; font-size: 0.85rem; color: var(--muted); }
+    .report-actions { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 16px; border-top: 1px solid var(--border); background: #fbfdff; }
+    @media (max-width: 720px) { .report-grid, .report-actions { grid-template-columns: 1fr; } .report-header { flex-direction: column; align-items: flex-start; } }
+
+    .info-banner { padding: 14px 16px; border-radius: 16px; border: 1px solid #c8daf1; background: #f4f9ff; color: #1f4e7a; font-size: 0.9rem; line-height: 1.5; margin-top: 14px; }
+
+    .bottom-nav {
+      position: fixed;
+      left: 50%;
+      bottom: calc(env(safe-area-inset-bottom) + 10px);
+      transform: translateX(-50%);
+      width: min(960px, calc(100vw - 18px));
+      background: rgba(0, 65, 130, 0.96);
+      backdrop-filter: blur(12px);
+      border-radius: 22px;
+      padding: 10px 8px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      box-shadow: 0 16px 40px rgba(0, 65, 130, 0.25);
+      z-index: 20;
+    }
+    .nav-btn { border: 0; background: transparent; color: #e9f3ff; min-height: 60px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; cursor: pointer; font-size: 0.76rem; font-weight: 800; }
+    .nav-btn.active, .nav-btn:hover:not([disabled]) { background: rgba(255, 255, 255, 0.12); }
+    .nav-btn svg { width: 20px; height: 20px; fill: currentColor; }
+    .nav-btn[disabled] { background: rgba(255,255,255,.06); color: rgba(233,243,255,.55); }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(5, 17, 27, 0.45); display: none; align-items: flex-end; justify-content: center; padding: 18px; z-index: 50; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: min(560px, 100%); background: #fff; border-radius: 24px 24px 18px 18px; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.18); overflow: hidden; }
+    .modal-head { padding: 18px 18px 12px; border-bottom: 1px solid var(--border); }
+    .modal-body { padding: 16px 18px 18px; display: grid; gap: 10px; }
+    .modal-body .microcopy { margin-top: -4px; }
+
+    .toast-wrap { position: fixed; top: calc(env(safe-area-inset-top) + 14px); left: 50%; transform: translateX(-50%); z-index: 60; width: min(92vw, 560px); display: grid; gap: 8px; pointer-events: none; }
+    .toast { background: rgba(0, 65, 130, 0.97); color: #fff; padding: 12px 14px; border-radius: 14px; box-shadow: var(--shadow); pointer-events: auto; font-size: 0.92rem; line-height: 1.4; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .loading { opacity: 0.6; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <div class="modal-backdrop" id="photoModalBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="photoModalTitle">
+      <div class="modal-head">
+        <h3 id="photoModalTitle">Vybrať zdroj fotografie</h3>
+        <div class="microcopy">Zvoľ, či chceš fotografiu odfotiť alebo vybrať z galérie.</div>
+      </div>
+      <div class="modal-body">
+        <button class="btn btn-primary btn-full" id="cameraChoiceBtn">Otvoriť fotoaparát</button>
+        <button class="btn btn-secondary btn-full" id="galleryChoiceBtn">Nahrať z galérie</button>
+        <button class="btn btn-muted btn-full" id="closePhotoModalBtn">Zrušiť</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="saveModalBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="saveModalTitle">
+      <div class="modal-head">
+        <h3 id="saveModalTitle">Uložiť formulár</h3>
+        <div class="microcopy">Vyber požadovaný výstupný formát.</div>
+      </div>
+      <div class="modal-body">
+        <button class="btn btn-primary btn-full" id="saveDocxBtn">Uložiť ako dokument Word (.docx)</button>
+        <button class="btn btn-secondary btn-full" id="savePdfBtn">Uložiť ako PDF</button>
+        <button class="btn btn-muted btn-full" id="closeSaveModalBtn">Zrušiť</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="shareModalBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+      <div class="modal-head">
+        <h3 id="shareModalTitle">Zdieľať formulár</h3>
+        <div class="microcopy">Odošli formulár cez e-mail alebo systémové zdieľanie.</div>
+      </div>
+      <div class="modal-body">
+        <button class="btn btn-primary btn-full" id="shareOutlookBtn">Odoslať cez Outlook</button>
+        <button class="btn btn-secondary btn-full" id="shareSystemBtn">Systémové zdieľanie zariadenia</button>
+        <button class="btn btn-muted btn-full" id="closeShareModalBtn">Zrušiť</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <section id="homeScreen" class="screen active">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo-wrap" id="logoMountHome"></div>
+          <div class="brand-text">
+            <div class="eyebrow">SMK / Tatravagónka</div>
+            <h1>SMK R1/P6/H1/H2<br>Hlásenia nezhôd</h1>
+            <div class="subtitle">Digitálny report pre nález nezhôd. Všetky údaje sú bezpečne uložené v databáze.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-card">
+        <div class="section-head">
+          <div>
+            <h2>1. Všeobecné údaje</h2>
+            <div class="meta">Táto sekcia je editovateľná a spoločná pre všetky typy hlásení.</div>
+          </div>
+          <div class="pill">SMK / QMS</div>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="field">
+            <label class="required" for="commonDateTime">Dátum a čas</label>
+            <input type="datetime-local" id="commonDateTime" required />
+          </div>
+          <div class="field">
+            <label class="required" for="commonName">Meno a priezvisko</label>
+            <input type="text" id="commonName" placeholder="Zadaj meno a priezvisko" required />
+          </div>
+          <div class="field">
+            <label class="required" for="commonProject">Číslo projektu/ŠPP prvok</label>
+            <input type="text" id="commonProject" inputmode="numeric" maxlength="8" pattern="\d{8}" placeholder="8-miestne číslo" required />
+            <div class="hint">Pole akceptuje presne 8 číslic.</div>
+          </div>
+          <div class="field">
+            <label class="required" for="commonBU">Business unit</label>
+            <input type="text" id="commonBU" list="buOptions" placeholder="Vyber BU01 až BU15" required />
+          </div>
+        </div>
+      </div>
+
+      <div class="page-card">
+        <div class="section-head">
+          <div>
+            <h2>2. Typ hlásenia</h2>
+            <div class="meta">Vyber podstránku podľa typu evidencie.</div>
+          </div>
+          <div class="pill">3 moduly</div>
+        </div>
+
+        <div class="buttons-grid">
+          <button class="choice-btn choice-katalog" data-target="katalogScreen">
+            <span>Katalóg chýb</span>
+            <small>Údaje pre záznam do Katalógu chýb</small>
+          </button>
+          <button class="choice-btn choice-vystraha" data-target="vystrahaScreen">
+            <span>Výstraha kvality</span>
+            <small>Väzba na číslo HK zo SAP</small>
+          </button>
+          <button class="choice-btn choice-opl" data-target="oplScreen">
+            <span>OPL</span>
+            <small>One Point Lesson s NOK/OK stavom</small>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="katalogScreen" class="screen module-screen" data-module="katalog">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo-wrap" data-logo-mount></div>
+          <div class="brand-text">
+            <div class="eyebrow">Podstránka</div>
+            <h1>Údaje pre záznam do Katalógu chýb</h1>
+            <div class="subtitle">Všetky polia sú povinné. Po vyplnení je možné zobraziť formulár, uložiť ho, zdieľať alebo odoslať.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-card">
+        <div class="section-head">
+          <div>
+            <h2>Obsah hlásenia</h2>
+            <div class="meta">Poradové číslo sa generuje automaticky samostatne pre túto podstránku.</div>
+          </div>
+          <div class="pill" id="badge-katalog">Report #1</div>
+        </div>
+
+        <div class="grid">
+          <div class="field">
+            <label class="required">Fotografia nezhody</label>
+            <div class="upload-box">
+              <div class="upload-head">
+                <div>
+                  <strong>Priloženie fotografie</strong>
+                  <div class="microcopy">Povinné pole. Môžeš použiť fotoaparát alebo galériu.</div>
+                </div>
+                <button class="btn btn-primary" type="button" data-photo-trigger="katalog-photo">Vybrať fotografiu</button>
+              </div>
+              <div class="preview-gallery" id="gallery-katalog-photo"></div>
+              <input class="sr-only" type="file" id="camera-katalog-photo" accept="image/*" capture="environment" />
+              <input class="sr-only" type="file" id="galleryinput-katalog-photo" accept="image/*" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="required" for="katalogPopis">Popis chyby/nezhody</label>
+            <textarea id="katalogPopis" placeholder="Popíš nájdenú nezhodu" required></textarea>
+          </div>
+          <div class="field">
+            <label class="required" for="katalogNazov">Názov podskupiny/číslo výkresu</label>
+            <input type="text" id="katalogNazov" placeholder="Spresni miesto nálezu" required />
+          </div>
+          <div class="field">
+            <label class="required" for="katalogPoznamka">Poznámka/Akceptačné kritériá</label>
+            <textarea id="katalogPoznamka" placeholder="Doplňujúce informácie a akceptačné kritériá" required></textarea>
+          </div>
+        </div>
+
+        <div class="page-card" style="margin-top:16px; padding:16px; background: var(--card-2);">
+          <div class="section-head" style="margin-bottom:12px; padding-bottom:8px;">
+            <div>
+              <h3>Odoslanie e-mailom</h3>
+              <div class="meta">Lokálna časť adresy je editovateľná, doména je fixná.</div>
+            </div>
+          </div>
+          <div class="grid grid-2">
+            <div class="field">
+              <label class="required" for="katalogRecipientLocal">Prijímateľ e-mailu</label>
+              <div class="mail-row">
+                <input type="text" id="katalogRecipientLocal" value="marek.bielek" required />
+                <div class="fixed-domain">@tatravagonka.sk</div>
+              </div>
+            </div>
+            <div class="field">
+              <label class="required" for="katalogMailBody">Text e-mailu</label>
+              <textarea id="katalogMailBody" required></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="stack-actions">
+          <button class="btn btn-secondary" data-action="preview" data-module="katalog">ZOBRAZIŤ FORMULÁR</button>
+          <button class="btn btn-primary" data-action="send" data-module="katalog">ODOSLAŤ</button>
+          <button class="btn btn-muted" data-action="save" data-module="katalog">ULOŽIŤ</button>
+          <button class="btn btn-warning" data-action="share" data-module="katalog">ZDIEĽAŤ</button>
+        </div>
+        <button class="danger-hold-btn" data-clear-module="katalog" type="button">
+          VYMAZAŤ FORMULÁR
+          <small>(Podrž tlačidlo 3 sekundy)</small>
+          <span class="hold-bar"></span>
+        </button>
+
+        <div class="info-banner">Formuláre sú automaticky uložené do Supabase databázy. Môžeš ich kedykoľvek otvoriť a pokračovať v práci.</div>
+
+        <div class="preview-card" id="previewWrap-katalog" hidden>
+          <div class="report-sheet" id="preview-katalog"></div>
+          <div class="report-actions">
+            <button class="btn btn-muted" data-action="save" data-module="katalog">ULOŽIŤ</button>
+            <button class="btn btn-warning" data-action="share" data-module="katalog">ZDIEĽAŤ</button>
+            <button class="btn btn-primary" data-action="send" data-module="katalog">ODOSLAŤ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="vystrahaScreen" class="screen module-screen" data-module="vystraha">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo-wrap" data-logo-mount></div>
+          <div class="brand-text">
+            <div class="eyebrow">Podstránka</div>
+            <h1>Výstraha kvality</h1>
+            <div class="subtitle">Hlásenie s väzbou na HK zo SAP. Fotografia je nepovinná.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-card">
+        <div class="section-head">
+          <div>
+            <h2>Obsah hlásenia</h2>
+            <div class="meta">Poradové číslo sa generuje automaticky samostatne pre túto podstránku.</div>
+          </div>
+          <div class="pill" id="badge-vystraha">Report #1</div>
+        </div>
+
+        <div class="grid">
+          <div class="field">
+            <label class="required" for="vystrahaHK">Číslo Hlásenia kvality (HK)</label>
+            <input type="text" id="vystrahaHK" placeholder="Zadaj číslo HK uvedené v SAP" required />
+          </div>
+          <div class="field">
+            <label>Fotografia nezhody</label>
+            <div class="upload-box">
+              <div class="upload-head">
+                <div>
+                  <strong>Priloženie fotografie</strong>
+                  <div class="microcopy">Nepovinné pole. Keď sú fotografie nezhôd priložené k HK v SAPe, tento krok vynechaj.</div>
+                </div>
+                <button class="btn btn-secondary" type="button" data-photo-trigger="vystraha-photo">Vybrať fotografiu</button>
+              </div>
+              <div class="preview-gallery" id="gallery-vystraha-photo"></div>
+              <input class="sr-only" type="file" id="camera-vystraha-photo" accept="image/*" capture="environment" />
+              <input class="sr-only" type="file" id="galleryinput-vystraha-photo" accept="image/*" />
+            </div>
+          </div>
+        </div>
+
+        <div class="page-card" style="margin-top:16px; padding:16px; background: var(--card-2);">
+          <div class="section-head" style="margin-bottom:12px; padding-bottom:8px;">
+            <div>
+              <h3>Odoslanie e-mailom</h3>
+              <div class="meta">Lokálna časť adresy je editovateľná, doména je fixná.</div>
+            </div>
+          </div>
+          <div class="grid grid-2">
+            <div class="field">
+              <label class="required" for="vystrahaRecipientLocal">Prijímateľ e-mailu</label>
+              <div class="mail-row">
+                <input type="text" id="vystrahaRecipientLocal" value="marek.bielek" required />
+                <div class="fixed-domain">@tatravagonka.sk</div>
+              </div>
+            </div>
+            <div class="field">
+              <label class="required" for="vystrahaMailBody">Text e-mailu</label>
+              <textarea id="vystrahaMailBody" required></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="stack-actions">
+          <button class="btn btn-secondary" data-action="preview" data-module="vystraha">ZOBRAZIŤ FORMULÁR</button>
+          <button class="btn btn-primary" data-action="send" data-module="vystraha">ODOSLAŤ</button>
+          <button class="btn btn-muted" data-action="save" data-module="vystraha">ULOŽIŤ</button>
+          <button class="btn btn-warning" data-action="share" data-module="vystraha">ZDIEĽAŤ</button>
+        </div>
+        <button class="danger-hold-btn" data-clear-module="vystraha" type="button">
+          VYMAZAŤ FORMULÁR
+          <small>(Podrž tlačidlo 3 sekundy)</small>
+          <span class="hold-bar"></span>
+        </button>
+
+        <div class="preview-card" id="previewWrap-vystraha" hidden>
+          <div class="report-sheet" id="preview-vystraha"></div>
+          <div class="report-actions">
+            <button class="btn btn-muted" data-action="save" data-module="vystraha">ULOŽIŤ</button>
+            <button class="btn btn-warning" data-action="share" data-module="vystraha">ZDIEĽAŤ</button>
+            <button class="btn btn-primary" data-action="send" data-module="vystraha">ODOSLAŤ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="oplScreen" class="screen module-screen" data-module="opl">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo-wrap" data-logo-mount></div>
+          <div class="brand-text">
+            <div class="eyebrow">Podstránka</div>
+            <h1>OPL (One Point Lesson)</h1>
+            <div class="subtitle">Povinné sú údaje o OPL, projekte, mieste nálezu a oba typy fotografií.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-card">
+        <div class="section-head">
+          <div>
+            <h2>Obsah hlásenia</h2>
+            <div class="meta">Poradové číslo sa generuje automaticky samostatne pre túto podstránku.</div>
+          </div>
+          <div class="pill" id="badge-opl">Report #1</div>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="field">
+            <label class="required" for="oplNazov">Názov OPL</label>
+            <input type="text" id="oplNazov" placeholder="Zadaj názov OPL" required />
+          </div>
+          <div class="field">
+            <label class="required" for="oplProject">Projekt/ŠPP prvok</label>
+            <input type="text" id="oplProject" placeholder="Zadaj projekt alebo ŠPP prvok" required />
+          </div>
+          <div class="field">
+            <label class="required" for="oplBU">Miesto nálezu - BU</label>
+            <input type="text" id="oplBU" list="buOptions" placeholder="Vyber BU01 až BU15" required />
+          </div>
+          <div></div>
+        </div>
+
+        <div class="grid grid-2" style="margin-top:14px;">
+          <div class="field">
+            <label class="required">Fotografia NOK stav</label>
+            <div class="upload-box">
+              <div class="upload-head">
+                <div>
+                  <strong style="color: var(--danger);">NOK stav</strong>
+                  <div class="microcopy">Povinné pole. Tlačidlo je zámerne červené.</div>
+                </div>
+                <button class="btn btn-danger" type="button" data-photo-trigger="opl-nok">Vybrať fotografiu</button>
+              </div>
+              <div class="preview-gallery" id="gallery-opl-nok"></div>
+              <input class="sr-only" type="file" id="camera-opl-nok" accept="image/*" capture="environment" />
+              <input class="sr-only" type="file" id="galleryinput-opl-nok" accept="image/*" />
+            </div>
+          </div>
+          <div class="field">
+            <label class="required">Fotografia OK stav</label>
+            <div class="upload-box">
+              <div class="upload-head">
+                <div>
+                  <strong style="color: var(--success);">OK stav</strong>
+                  <div class="microcopy">Povinné pole. Tlačidlo je zámerne zelené.</div>
+                </div>
+                <button class="btn btn-success" type="button" data-photo-trigger="opl-ok">Vybrať fotografiu</button>
+              </div>
+              <div class="preview-gallery" id="gallery-opl-ok"></div>
+              <input class="sr-only" type="file" id="camera-opl-ok" accept="image/*" capture="environment" />
+              <input class="sr-only" type="file" id="galleryinput-opl-ok" accept="image/*" />
+            </div>
+          </div>
+        </div>
+
+        <div class="page-card" style="margin-top:16px; padding:16px; background: var(--card-2);">
+          <div class="section-head" style="margin-bottom:12px; padding-bottom:8px;">
+            <div>
+              <h3>Odoslanie e-mailom</h3>
+              <div class="meta">Lokálna časť adresy je editovateľná, doména je fixná.</div>
+            </div>
+          </div>
+          <div class="grid grid-2">
+            <div class="field">
+              <label class="required" for="oplRecipientLocal">Prijímateľ e-mailu</label>
+              <div class="mail-row">
+                <input type="text" id="oplRecipientLocal" value="marek.bielek" required />
+                <div class="fixed-domain">@tatravagonka.sk</div>
+              </div>
+            </div>
+            <div class="field">
+              <label class="required" for="oplMailBody">Text e-mailu</label>
+              <textarea id="oplMailBody" required></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="stack-actions">
+          <button class="btn btn-secondary" data-action="preview" data-module="opl">ZOBRAZIŤ FORMULÁR</button>
+          <button class="btn btn-primary" data-action="send" data-module="opl">ODOSLAŤ</button>
+          <button class="btn btn-muted" data-action="save" data-module="opl">ULOŽIŤ</button>
+          <button class="btn btn-warning" data-action="share" data-module="opl">ZDIEĽAŤ</button>
+        </div>
+        <button class="danger-hold-btn" data-clear-module="opl" type="button">
+          VYMAZAŤ FORMULÁR
+          <small>(Podrž tlačidlo 3 sekundy)</small>
+          <span class="hold-bar"></span>
+        </button>
+
+        <div class="preview-card" id="previewWrap-opl" hidden>
+          <div class="report-sheet" id="preview-opl"></div>
+          <div class="report-actions">
+            <button class="btn btn-muted" data-action="save" data-module="opl">ULOŽIŤ</button>
+            <button class="btn btn-warning" data-action="share" data-module="opl">ZDIEĽAŤ</button>
+            <button class="btn btn-primary" data-action="send" data-module="opl">ODOSLAŤ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <datalist id="buOptions"></datalist>
+
+  <nav class="bottom-nav" aria-label="Spodná navigácia">
+    <button class="nav-btn active" data-nav="homeScreen" title="Domov">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 8h-3v10h-5v-6H11v6H6V11H3z"/></svg>
+      <span>Domov</span>
+    </button>
+    <button class="nav-btn" data-nav-back title="Späť">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l4.58-4.59L11 5l-7 7 7 7 1.41-1.41L7.83 13H20z"/></svg>
+      <span>Späť</span>
+    </button>
+    <button class="nav-btn" data-nav-forward title="Dopredu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h12.17l-4.58-4.59L13 5l7 7-7 7-1.41-1.41L16.17 13H4z"/></svg>
+      <span>Dopredu</span>
+    </button>
+    <button class="nav-btn" data-nav-save title="Uložiť">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3H5a2 2 0 0 0-2 2v14l4-4h10a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm2 18H5a2 2 0 0 1-2-2v-1.17L5 16h14a2 2 0 0 0 2-2V5h1v14a2 2 0 0 1-2 2z"/></svg>
+      <span>Uložiť</span>
+    </button>
+    <button class="nav-btn" data-nav-share title="Zdieľať">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.08a2.93 2.93 0 0 0-1.96.77L8.91 12.7a3.27 3.27 0 0 0 0-1.39l7-4.11A3 3 0 1 0 15 5a3 3 0 0 0 .05.54l-7 4.11a3 3 0 1 0 0 4.7l7.11 4.19A3 3 0 1 0 18 16.08z"/></svg>
+      <span>Zdieľať</span>
+    </button>
+  </nav>
+
+  <script>
+    const SUPABASE_URL = 'https://0ec90b57d6e95fcbda19832f.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJib2x0IiwicmVmIjoiMGVjOTBiNTdkNmU5NWZjYmRhMTk4MzJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg4ODE1NzQsImV4cCI6MTc1ODg4MTU3NH0.9I8-U0x86Ak8t2DGaIk0HfvTSLsAyzdnz-Nw00mMkKw';
+
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const CONFIG = {
+      appName: 'SMK R1/P6/H1/H2 Hlásenia nezhôd',
+      appSubtitle: 'Digitálny report pre nález nezhôd.',
+      fixedDomain: '@tatravagonka.sk',
+      logoDataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAB4CAYAAABIFc8gAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAgAElEQVR4nO2de3xU1bX4v3vPZAgxRsAUI2JEROSHiBQRQVEeQgaVq1S9anvr1fq6aq3W1iomPENAa+291rbW2vp+tNZWa32Q8BAtKiIipYgoFDGlaRoBI8YYJzNn//7YM3POPnMmGV5J4O7v58OHnHP2PmfPzDnrrLX22muBxWKxWCwWi8VisVgsFovFYrFYLBaLxWKxWCwWi8VisVgsFovFYrFYLBaLxWKxWCwWi8VisVgsFovFYrFYLBaLxWKxWCwWi8VisVgsFovFYrFYLBaLxWKxWCwWi8VisVgsFovFYrFYLBaLxWKxWCwWi8ViscD/By46XVS4D4z1AAAAAElFTkSuQmCC",
+      storagePrefix: 'tvag-nez-v2',
+    };
+
+    const MODULES = {
+      katalog: {
+        title: 'Údaje pre záznam do Katalógu chýb',
+        screenId: 'katalogScreen',
+        previewId: 'preview-katalog',
+        previewWrapId: 'previewWrap-katalog',
+        badgeId: 'badge-katalog',
+        recipientId: 'katalogRecipientLocal',
+        mailBodyId: 'katalogMailBody',
+        required: ['katalogPopis', 'katalogNazov', 'katalogPoznamka'],
+        fieldsToClear: ['katalogPopis', 'katalogNazov', 'katalogPoznamka', 'katalogRecipientLocal', 'katalogMailBody'],
+        photoRequired: ['katalog-photo'],
+        photoKeys: ['katalog-photo'],
+        mailIntro: (n) => `Evidencia nezhody do ${MODULES.katalog.title}_${n}`,
+        subject: (n) => `Report nezhody_${n}`,
+        fields() {
+          return [
+            { label: 'Popis chyby/nezhody', value: byId('katalogPopis').value },
+            { label: 'Názov podskupiny/číslo výkresu', value: byId('katalogNazov').value },
+            { label: 'Poznámka/Akceptačné kritériá', value: byId('katalogPoznamka').value },
+          ];
+        },
+        photoSets() { return [{ label: 'Fotografia nezhody', key: 'katalog-photo' }]; }
+      },
+      vystraha: {
+        title: 'Výstraha kvality',
+        screenId: 'vystrahaScreen',
+        previewId: 'preview-vystraha',
+        previewWrapId: 'previewWrap-vystraha',
+        badgeId: 'badge-vystraha',
+        recipientId: 'vystrahaRecipientLocal',
+        mailBodyId: 'vystrahaMailBody',
+        required: ['vystrahaHK'],
+        fieldsToClear: ['vystrahaHK', 'vystrahaRecipientLocal', 'vystrahaMailBody'],
+        photoRequired: [],
+        photoKeys: ['vystraha-photo'],
+        mailIntro: (n) => `Evidencia nezhody do ${MODULES.vystraha.title}_${n}`,
+        subject: (n) => `Report nezhody_${n}`,
+        fields() { return [{ label: 'Číslo Hlásenia kvality (HK)', value: byId('vystrahaHK').value }]; },
+        photoSets() { return [{ label: 'Fotografia nezhody', key: 'vystraha-photo' }]; }
+      },
+      opl: {
+        title: 'OPL (One Point Lesson)',
+        screenId: 'oplScreen',
+        previewId: 'preview-opl',
+        previewWrapId: 'previewWrap-opl',
+        badgeId: 'badge-opl',
+        recipientId: 'oplRecipientLocal',
+        mailBodyId: 'oplMailBody',
+        required: ['oplNazov', 'oplProject', 'oplBU'],
+        fieldsToClear: ['oplNazov', 'oplProject', 'oplBU', 'oplRecipientLocal', 'oplMailBody'],
+        photoRequired: ['opl-nok', 'opl-ok'],
+        photoKeys: ['opl-nok', 'opl-ok'],
+        mailIntro: (n) => `Evidencia nezhody do ${MODULES.opl.title}_${n}`,
+        subject: (n) => `Report nezhody_${n}`,
+        fields() {
+          return [
+            { label: 'Názov OPL', value: byId('oplNazov').value },
+            { label: 'Projekt/ŠPP prvok', value: byId('oplProject').value },
+            { label: 'Miesto nálezu - BU', value: byId('oplBU').value },
+          ];
+        },
+        photoSets() {
+          return [
+            { label: 'Fotografia NOK stav', key: 'opl-nok' },
+            { label: 'Fotografia OK stav', key: 'opl-ok' },
+          ];
+        }
+      }
+    };
+
+    const state = {
+      currentScreen: 'homeScreen',
+      currentModule: null,
+      photos: { 'katalog-photo': [], 'vystraha-photo': [], 'opl-nok': [], 'opl-ok': [] },
+      modalTarget: null,
+      sessionId: localStorage.getItem(`${CONFIG.storagePrefix}-sessionId`) || Math.random().toString(36).substring(2),
+      generatedReports: {},
+      commonData: loadJSON(`${CONFIG.storagePrefix}-commonData`, {}),
+      navHistory: [],
+      navForward: [],
+      pendingActionModule: null,
+    };
+
+    if (!localStorage.getItem(`${CONFIG.storagePrefix}-sessionId`)) {
+      localStorage.setItem(`${CONFIG.storagePrefix}-sessionId`, state.sessionId);
+    }
+
+    function byId(id) { return document.getElementById(id); }
+    function loadJSON(key, fallback) { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; } }
+    function saveJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+
+    function showToast(message) {
+      const wrap = byId('toastWrap');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = message;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+
+    function formatNowForInput(date = new Date()) {
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    function initBUOptions() {
+      const dl = byId('buOptions');
+      for (let i = 1; i <= 15; i++) {
+        const opt = document.createElement('option');
+        opt.value = `BU${String(i).padStart(2, '0')}`;
+        dl.appendChild(opt);
+      }
+    }
+
+    function mountLogo(container) {
+      container.innerHTML = '';
+      const img = document.createElement('img');
+      img.alt = 'Logo Tatravagónka';
+      img.src = CONFIG.logoDataUrl;
+      container.appendChild(img);
+    }
+    function initLogos() { mountLogo(byId('logoMountHome')); document.querySelectorAll('[data-logo-mount]').forEach(mountLogo); }
+
+    function applyCommonDefaults() {
+      byId('commonDateTime').value = state.commonData.commonDateTime || formatNowForInput();
+      byId('commonName').value = state.commonData.commonName || '';
+      byId('commonProject').value = state.commonData.commonProject || '';
+      byId('commonBU').value = state.commonData.commonBU || '';
+    }
+
+    function persistCommonData() {
+      state.commonData = {
+        commonDateTime: byId('commonDateTime').value,
+        commonName: byId('commonName').value.trim(),
+        commonProject: byId('commonProject').value.trim(),
+        commonBU: byId('commonBU').value.trim(),
+      };
+      saveJSON(`${CONFIG.storagePrefix}-commonData`, state.commonData);
+    }
+
+    function validateCommonData() {
+      persistCommonData();
+      const { commonDateTime, commonName, commonProject, commonBU } = state.commonData;
+      if (!commonDateTime || !commonName || !commonProject || !commonBU) { showToast('Najprv vyplň všetky všeobecné údaje.'); return false; }
+      if (!/^\d{8}$/.test(commonProject)) { showToast('Pole „Číslo projektu/ŠPP prvok" musí obsahovať presne 8 číslic.'); return false; }
+      if (!/^BU(0[1-9]|1[0-5])$/.test(commonBU)) { showToast('Business unit musí byť v tvare BU01 až BU15.'); return false; }
+      return true;
+    }
+
+    async function getNextReportNumber(module) {
+      const { data, error } = await supabase
+        .from('qms_reports')
+        .select('report_number')
+        .eq('module', module)
+        .order('report_number', { ascending: false })
+        .limit(1);
+
+      if (error || !data || data.length === 0) return 1;
+      return data[0].report_number + 1;
+    }
+
+    function updateBadges() {
+      Object.keys(MODULES).forEach(async module => {
+        const badge = byId(MODULES[module].badgeId);
+        const nextNum = await getNextReportNumber(module);
+        if (badge) badge.textContent = `Report #${nextNum}`;
+      });
+    }
+
+    function updateNavButtons() {
+      const backBtn = document.querySelector('[data-nav-back]');
+      const forwardBtn = document.querySelector('[data-nav-forward]');
+      backBtn.disabled = state.navHistory.length === 0;
+      forwardBtn.disabled = state.navForward.length === 0;
+    }
+
+    function showScreen(id, options = {}) {
+      const { pushHistory = true, clearForward = true } = options;
+      if (id === state.currentScreen) return;
+      if (pushHistory && state.currentScreen) state.navHistory.push(state.currentScreen);
+      if (clearForward) state.navForward = [];
+      document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+      byId(id).classList.add('active');
+      state.currentScreen = id;
+      state.currentModule = document.querySelector(`#${id}`)?.dataset?.module || null;
+      document.querySelectorAll('.nav-btn[data-nav]').forEach(btn => btn.classList.toggle('active', btn.dataset.nav === id));
+      if (id === 'homeScreen') state.currentModule = null;
+      updateNavButtons();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function navigateBack() {
+      if (!state.navHistory.length) return;
+      const prev = state.navHistory.pop();
+      if (state.currentScreen) state.navForward.push(state.currentScreen);
+      showScreen(prev, { pushHistory: false, clearForward: false });
+    }
+
+    function navigateForward() {
+      if (!state.navForward.length) return;
+      const next = state.navForward.pop();
+      if (state.currentScreen) state.navHistory.push(state.currentScreen);
+      showScreen(next, { pushHistory: false, clearForward: false });
+    }
+
+    function navigateToModule(screenId) { if (!validateCommonData()) return; showScreen(screenId); updateBadges(); ensureMailBodyDefaults(); }
+
+    function initNavigation() {
+      document.querySelectorAll('[data-target]').forEach(btn => btn.addEventListener('click', () => navigateToModule(btn.dataset.target)));
+      document.querySelector('[data-nav-back]').addEventListener('click', navigateBack);
+      document.querySelector('[data-nav-forward]').addEventListener('click', navigateForward);
+      document.querySelector('[data-nav="homeScreen"]').addEventListener('click', () => showScreen('homeScreen'));
+      document.querySelector('[data-nav-save]').addEventListener('click', () => { if (!state.currentModule) return showToast('Najprv otvor konkrétny formulár.'); openSaveModal(state.currentModule); });
+      document.querySelector('[data-nav-share]').addEventListener('click', () => { if (!state.currentModule) return showToast('Najprv otvor konkrétny formulár.'); openShareModal(state.currentModule); });
+      updateNavButtons();
+    }
+
+    function initCommonListeners() { ['commonDateTime','commonName','commonProject','commonBU'].forEach(id => { byId(id).addEventListener('input', persistCommonData); byId(id).addEventListener('change', persistCommonData); }); }
+
+    function openModal(backdropId) { byId(backdropId).classList.add('open'); byId(backdropId).setAttribute('aria-hidden','false'); }
+    function closeModal(backdropId) { byId(backdropId).classList.remove('open'); byId(backdropId).setAttribute('aria-hidden','true'); }
+
+    function openPhotoModal(targetKey) { state.modalTarget = targetKey; openModal('photoModalBackdrop'); }
+    function closePhotoModal() { state.modalTarget = null; closeModal('photoModalBackdrop'); }
+    function openSaveModal(module) { state.pendingActionModule = module; openModal('saveModalBackdrop'); }
+    function closeSaveModal() { state.pendingActionModule = null; closeModal('saveModalBackdrop'); }
+    function openShareModal(module) { state.pendingActionModule = module; openModal('shareModalBackdrop'); }
+    function closeShareModal() { state.pendingActionModule = null; closeModal('shareModalBackdrop'); }
+
+    function initPhotoInputs() {
+      document.querySelectorAll('[data-photo-trigger]').forEach(btn => btn.addEventListener('click', () => openPhotoModal(btn.dataset.photoTrigger)));
+      byId('cameraChoiceBtn').addEventListener('click', () => { if (!state.modalTarget) return; byId(`camera-${state.modalTarget}`).click(); closePhotoModal(); });
+      byId('galleryChoiceBtn').addEventListener('click', () => { if (!state.modalTarget) return; byId(`galleryinput-${state.modalTarget}`).click(); closePhotoModal(); });
+      byId('closePhotoModalBtn').addEventListener('click', closePhotoModal);
+      byId('photoModalBackdrop').addEventListener('click', (e) => { if (e.target === byId('photoModalBackdrop')) closePhotoModal(); });
+      Object.keys(state.photos).forEach(key => {
+        byId(`camera-${key}`).addEventListener('change', (e) => handlePhotoFiles(key, e.target.files));
+        byId(`galleryinput-${key}`).addEventListener('change', (e) => handlePhotoFiles(key, e.target.files));
+      });
+    }
+
+    async function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(file); });
+    }
+
+    async function handlePhotoFiles(key, fileList) {
+      const files = Array.from(fileList || []); if (!files.length) return;
+      for (const file of files) {
+        const dataUrl = await fileToDataUrl(file);
+        state.photos[key].push({ name: file.name || 'fotografia.jpg', type: file.type || 'image/jpeg', dataUrl, ts: Date.now() + Math.random() });
+      }
+      renderPhotoGallery(key);
+      const inputA = byId(`camera-${key}`); if (inputA) inputA.value = '';
+      const inputB = byId(`galleryinput-${key}`); if (inputB) inputB.value = '';
+    }
+
+    function renderPhotoGallery(key) {
+      const mount = byId(`gallery-${key}`); if (!mount) return; mount.innerHTML = '';
+      state.photos[key].forEach((photo, idx) => {
+        const box = document.createElement('div');
+        box.className = 'preview-thumb';
+        box.innerHTML = `<img src="${photo.dataUrl}" alt="${escapeHtml(photo.name)}"><button type="button" aria-label="Odstrániť fotografiu">×</button>`;
+        box.querySelector('button').addEventListener('click', () => { state.photos[key].splice(idx, 1); renderPhotoGallery(key); });
+        mount.appendChild(box);
+      });
+    }
+
+    function escapeHtml(value = '') {
+      return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'", '&#39;');
+    }
+
+    function getCommonReportItems() { persistCommonData(); return [
+      { label: 'Dátum a čas', value: state.commonData.commonDateTime },
+      { label: 'Meno a priezvisko', value: state.commonData.commonName },
+      { label: 'Číslo projektu/ŠPP prvok', value: state.commonData.commonProject },
+      { label: 'Business unit', value: state.commonData.commonBU },
+    ]; }
+
+    function validateModule(module) {
+      if (!validateCommonData()) return false;
+      const config = MODULES[module];
+      for (const id of config.required) {
+        const el = byId(id); if (!el.value.trim()) { showToast(`Vyplň pole „${el.previousElementSibling?.textContent?.replace('*','').trim() || id}".`); el.focus(); return false; }
+      }
+      if (module === 'opl' && !/^BU(0[1-9]|1[0-5])$/.test(byId('oplBU').value.trim())) { showToast('Pole „Miesto nálezu - BU" musí byť v tvare BU01 až BU15.'); return false; }
+      for (const photoKey of config.photoRequired) { if (!state.photos[photoKey] || state.photos[photoKey].length === 0) { showToast('Prilož všetky povinné fotografie.'); return false; } }
+      const recipientLocal = byId(config.recipientId).value.trim();
+      if (!recipientLocal) { showToast('Vyplň prijímateľa e-mailu.'); return false; }
+      if (!byId(config.mailBodyId).value.trim()) { showToast('Vyplň text e-mailu.'); return false; }
+      return true;
+    }
+
+    function ensureMailBodyDefaults() {
+      Object.keys(MODULES).forEach(async module => { const nextNum = await getNextReportNumber(module); const el = byId(MODULES[module].mailBodyId); if (el && !el.value.trim()) el.value = MODULES[module].mailIntro(nextNum); });
+    }
+
+    async function buildReportData(module) {
+      const nextNum = await getNextReportNumber(module);
+      const config = MODULES[module];
+      const recipient = `${byId(config.recipientId).value.trim()}${CONFIG.fixedDomain}`;
+      const subject = config.subject(nextNum);
+      const body = byId(config.mailBodyId).value.trim() || config.mailIntro(nextNum);
+      return {
+        module,
+        number: nextNum,
+        title: config.title,
+        fileNameBase: `${sanitizeFileName(config.title)}_${nextNum}`,
+        reportName: `${config.title}_${nextNum}`,
+        recipient,
+        subject,
+        body,
+        commonItems: getCommonReportItems(),
+        specificFields: config.fields(),
+        photos: config.photoSets().map(set => ({ label: set.label, items: state.photos[set.key] || [] })),
+        createdAt: new Date().toISOString(),
+      };
+    }
+
+    function sanitizeFileName(str) { return String(str).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9-_]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, ''); }
+
+    function renderReportHtml(data) {
+      const commonHtml = data.commonItems.map(item => `<div class="report-item"><b>${escapeHtml(item.label)}</b><div>${escapeHtml(item.value || '—')}</div></div>`).join('');
+      const fieldsHtml = data.specificFields.map(item => `<div class="report-block"><h4>${escapeHtml(item.label)}</h4><div class="report-text">${escapeHtml(item.value || '—')}</div></div>`).join('');
+      const photosHtml = data.photos.map(set => {
+        const figures = (set.items || []).length
+          ? set.items.map(photo => `<figure><img src="${photo.dataUrl}" alt="${escapeHtml(photo.name)}"><figcaption>${escapeHtml(set.label)}</figcaption></figure>`).join('')
+          : `<div class="microcopy">Bez priloženej fotografie.</div>`;
+        return `<div class="report-block"><h4>${escapeHtml(set.label)}</h4><div class="report-photos">${figures}</div></div>`;
+      }).join('');
+      return `
+        <div class="report-header">
+          <div class="report-brand">
+            <div class="report-logo"><img src="${CONFIG.logoDataUrl}" alt="Logo Tatravagónka"></div>
+            <div>
+              <div class="report-title">${escapeHtml(CONFIG.appName)}</div>
+              <div class="report-subtitle">${escapeHtml(data.reportName)}</div>
+            </div>
+          </div>
+          <div class="report-tag">Report #${data.number}</div>
+        </div>
+        <div class="report-grid">${commonHtml}</div>
+        ${fieldsHtml}
+        ${photosHtml}
+        <div class="report-block">
+          <h4>E-mailové metadáta</h4>
+          <div class="report-grid">
+            <div class="report-item"><b>Prijímateľ</b><div>${escapeHtml(data.recipient)}</div></div>
+            <div class="report-item"><b>Predmet</b><div>${escapeHtml(data.subject)}</div></div>
+          </div>
+          <div class="report-text">${escapeHtml(data.body)}</div>
+        </div>`;
+    }
+
+    async function renderPreview(module, reportData) {
+      const mount = byId(MODULES[module].previewId);
+      mount.innerHTML = renderReportHtml(reportData);
+      byId(MODULES[module].previewWrapId).hidden = false;
+      state.generatedReports[module] = reportData;
+      showToast(`Formulár ${reportData.reportName} bol vygenerovaný.`);
+    }
+
+    function dataUrlToUint8Array(dataUrl) {
+      const base64 = dataUrl.split(',')[1] || '';
+      const binary = atob(base64);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes;
+    }
+
+    async function createDocxBlob(data) {
+      if (!window.docx) throw new Error('DOCX knižnica sa nenačítala.');
+      const { Document, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell, WidthType, Packer, ImageRun } = window.docx;
+      const rows = [];
+      const allMeta = [...data.commonItems, ...data.specificFields, { label: 'Prijímateľ', value: data.recipient }, { label: 'Predmet', value: data.subject }, { label: 'Text e-mailu', value: data.body }];
+      for (const item of allMeta) {
+        rows.push(new TableRow({ children: [
+          new TableCell({ width: { size: 32, type: WidthType.PERCENTAGE }, children: [new Paragraph({ children: [new TextRun({ text: item.label, bold: true })] })] }),
+          new TableCell({ width: { size: 68, type: WidthType.PERCENTAGE }, children: [new Paragraph(item.value || '—')] })
+        ] }));
+      }
+      const children = [
+        new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: dataUrlToUint8Array(CONFIG.logoDataUrl), transformation: { width: 180, height: 72 } })] }),
+        new Paragraph({ heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER, children: [new TextRun({ text: CONFIG.appName, bold: true })] }),
+        new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: data.reportName, italics: true })] }),
+        new Paragraph(''),
+        new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows }),
+        new Paragraph(''),
+      ];
+
+      data.photos.forEach(set => {
+        children.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: set.label, color: '004182', bold: true })] }));
+        if (!set.items.length) {
+          children.push(new Paragraph('Bez priloženej fotografie.'));
+        } else {
+          set.items.forEach(photo => {
+            children.push(new Paragraph({ children: [new ImageRun({ data: dataUrlToUint8Array(photo.dataUrl), transformation: { width: 420, height: 280 } })] }));
+            children.push(new Paragraph({ children: [new TextRun({ text: photo.name || set.label, italics: true, size: 20 })] }));
+          });
+        }
+        children.push(new Paragraph(''));
+      });
+
+      const doc = new Document({ sections: [{ properties: {}, children }] });
+      return Packer.toBlob(doc);
+    }
+
+    async function createDocxFile(data) { const blob = await createDocxBlob(data); return new File([blob], `${data.fileNameBase}.docx`, { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); }
+
+    async function createPdfBlob(data) {
+      if (!window.jspdf?.jsPDF) throw new Error('PDF knižnica sa nenačítala.');
+      const pdf = new window.jspdf.jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+      const margin = 12;
+      let y = 14;
+      const ensure = (needed = 8) => { if (y + needed > pageH - 14) { pdf.addPage(); y = 14; } };
+      pdf.addImage(CONFIG.logoDataUrl, 'PNG', margin, y, 42, 16);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setTextColor(0,65,130);
+      pdf.setFontSize(16);
+      pdf.text(CONFIG.appName, pageW / 2, y + 6, { align: 'center' });
+      pdf.setTextColor(80, 95, 112);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(10);
+      pdf.text(data.reportName, pageW / 2, y + 12, { align: 'center' });
+      y += 24;
+
+      const addField = (label, value) => {
+        ensure(10);
+        pdf.setFont('helvetica', 'bold'); pdf.setTextColor(0,65,130); pdf.setFontSize(11); pdf.text(label, margin, y);
+        y += 5;
+        pdf.setFont('helvetica', 'normal'); pdf.setTextColor(16,32,51); pdf.setFontSize(10);
+        const lines = pdf.splitTextToSize(String(value || '—'), pageW - margin * 2);
+        pdf.text(lines, margin, y);
+        y += Math.max(6, lines.length * 4.6) + 3;
+      };
+
+      [...data.commonItems, ...data.specificFields, { label: 'Prijímateľ', value: data.recipient }, { label: 'Predmet', value: data.subject }, { label: 'Text e-mailu', value: data.body }].forEach(item => addField(item.label, item.value));
+
+      const imageFormatFromDataUrl = (dataUrl) => {
+        if (String(dataUrl).startsWith('data:image/png')) return 'PNG';
+        if (String(dataUrl).startsWith('data:image/webp')) return 'WEBP';
+        return 'JPEG';
+      };
+      for (const set of data.photos) {
+        ensure(10);
+        pdf.setFont('helvetica', 'bold'); pdf.setTextColor(0,65,130); pdf.setFontSize(12); pdf.text(set.label, margin, y); y += 6;
+        if (!set.items.length) { addField('Fotografie', 'Bez priloženej fotografie.'); continue; }
+        for (const photo of set.items) {
+          ensure(72);
+          pdf.addImage(photo.dataUrl, imageFormatFromDataUrl(photo.dataUrl), margin, y, 80, 55, undefined, 'FAST');
+          pdf.setFont('helvetica', 'italic'); pdf.setTextColor(80,95,112); pdf.setFontSize(9); pdf.text(photo.name || set.label, margin, y + 60);
+          y += 66;
+        }
+      }
+      return pdf.output('blob');
+    }
+
+    async function createPdfFile(data) { const blob = await createPdfBlob(data); return new File([blob], `${data.fileNameBase}.pdf`, { type: 'application/pdf' }); }
+
+    async function saveFileToDevice(file) {
+      if ('showSaveFilePicker' in window) {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: file.name,
+          types: [{ description: file.name.endsWith('.pdf') ? 'PDF dokument' : 'Word dokument', accept: { [file.type || 'application/octet-stream']: [file.name.endsWith('.pdf') ? '.pdf' : '.docx'] } }]
+        });
+        const writable = await handle.createWritable();
+        await writable.write(file); await writable.close();
+        return true;
+      }
+      const url = URL.createObjectURL(file); const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 3000); return false;
+    }
+
+    async function saveReportToDatabase(data) {
+      const { error } = await supabase
+        .from('qms_reports')
+        .insert({
+          module: data.module,
+          report_number: data.number,
+          common_data: Object.fromEntries(data.commonItems.map(item => [item.label.toLowerCase().replace(/\s+/g, '_'), item.value])),
+          module_data: Object.fromEntries(data.specificFields.map(item => [item.label.toLowerCase().replace(/\s+/g, '_'), item.value])),
+          photos: data.photos,
+          recipient_email: data.recipient,
+          subject: data.subject,
+          body: data.body,
+          user_id: state.sessionId,
+        });
+
+      if (error) {
+        console.error('Chyba pri ukladaní do databázy:', error);
+        showToast('Upozornenie: Databáza nie je dostupná, ale súbor bol vygenerovaný.');
+        return false;
+      }
+      return true;
+    }
+
+    async function doPreview(module) { if (!validateModule(module)) return; const report = await buildReportData(module); await renderPreview(module, report); }
+
+    async function saveAsFormat(module, format) {
+      const report = await buildReportData(module); if (!report) return;
+      let file;
+      if (format === 'docx') file = await createDocxFile(report);
+      else file = await createPdfFile(report);
+      try {
+        await saveReportToDatabase(report);
+        const usedPicker = await saveFileToDevice(file);
+        showToast(usedPicker ? 'Dokument bol uložený do zvoleného umiestnenia.' : 'Dokument bol stiahnutý do zariadenia.');
+      } catch (err) {
+        console.error(err);
+        showToast('Chyba pri ukladaní. Skontroluj povolenia prehliadača.');
+      } finally {
+        closeSaveModal();
+      }
+    }
+
+    async function shareSystem(module) {
+      const report = await buildReportData(module); if (!report) return;
+      const file = await createDocxFile(report);
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: report.subject, text: `${report.body}\nPrijímateľ: ${report.recipient}` });
+        await saveReportToDatabase(report);
+        showToast('Ponuka zdieľania bola otvorená.');
+        return;
+      }
+      await saveFileToDevice(file);
+      showToast('Priame zdieľanie nie je podporované. Súbor bol uložený do zariadenia.');
+    }
+
+    async function doShareToTarget(module, target) {
+      const report = await buildReportData(module); if (!report) return;
+      const file = await createDocxFile(report);
+      try {
+        if (target === 'system') { await shareSystem(module); }
+        else if (target === 'outlook') {
+          await saveReportToDatabase(report);
+          const mailto = `mailto:${encodeURIComponent(report.recipient)}?subject=${encodeURIComponent(report.subject)}&body=${encodeURIComponent(report.body)}`;
+          window.location.href = mailto;
+          showToast('E-mail sa otvoril predvyplnený. Prílohu (súbor) pripoj manuálne.');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Operácia zlyhala. Skontroluj nastavenia prehliadača.');
+      }
+      closeShareModal();
+    }
+
+    async function doSend(module) {
+      const report = await buildReportData(module); if (!report) return;
+      await saveReportToDatabase(report);
+      const file = await createDocxFile(report);
+      const mailto = `mailto:${encodeURIComponent(report.recipient)}?subject=${encodeURIComponent(report.subject)}&body=${encodeURIComponent(report.body)}`;
+      window.location.href = mailto;
+      showToast('E-mail sa otvoril. Prílohu (súbor Word) pripoj manuálne.');
+    }
+
+    async function handleAction(action, module) {
+      try {
+        if (action === 'preview') return await doPreview(module);
+        if (action === 'save') return openSaveModal(module);
+        if (action === 'share') return openShareModal(module);
+        if (action === 'send') return await doSend(module);
+      } catch (err) { console.error(err); showToast('Operácia sa nepodarila. Skúste znova.'); }
+    }
+
+    function initActionButtons() { document.querySelectorAll('[data-action]').forEach(btn => btn.addEventListener('click', () => handleAction(btn.dataset.action, btn.dataset.module))); }
+
+    function initMailBodies() {
+      ensureMailBodyDefaults();
+      Object.keys(MODULES).forEach(module => { const recipientEl = byId(MODULES[module].recipientId); recipientEl.addEventListener('input', () => recipientEl.value = recipientEl.value.replace(/@.*/,'').replace(/\s+/g,'')); });
+    }
+
+    function resetCommonDataToDefaults() { byId('commonDateTime').value = formatNowForInput(); byId('commonName').value = ''; byId('commonProject').value = ''; byId('commonBU').value = ''; persistCommonData(); }
+
+    function clearModuleForm(module) {
+      const cfg = MODULES[module];
+      cfg.fieldsToClear.forEach(id => { const el = byId(id); if (el) el.value = id.endsWith('RecipientLocal') ? 'marek.bielek' : ''; });
+      cfg.photoKeys.forEach(key => { state.photos[key] = []; renderPhotoGallery(key); const c = byId(`camera-${key}`); if (c) c.value=''; const g = byId(`galleryinput-${key}`); if (g) g.value=''; });
+      byId(cfg.previewWrapId).hidden = true;
+      byId(cfg.previewId).innerHTML = '';
+      delete state.generatedReports[module];
+      ensureMailBodyDefaults();
+      updateBadges();
+    }
+
+    function initHoldToClear() {
+      document.querySelectorAll('[data-clear-module]').forEach(btn => {
+        let timer = null, start = 0;
+        const bar = btn.querySelector('.hold-bar');
+        const resetBar = () => { bar.style.width = '0%'; start = 0; if (timer) cancelAnimationFrame(timer); timer = null; };
+        const step = () => {
+          const pct = Math.min(100, ((performance.now() - start) / 3000) * 100);
+          bar.style.width = pct + '%';
+          if (pct >= 100) { clearModuleForm(btn.dataset.clearModule); resetBar(); showToast('Formulár bol vymazaný a pripravený na ďalšie použitie.'); return; }
+          timer = requestAnimationFrame(step);
+        };
+        const begin = (e) => { e.preventDefault(); resetBar(); start = performance.now(); timer = requestAnimationFrame(step); };
+        const stop = () => { if (start && (performance.now() - start) < 3000) resetBar(); };
+        ['mousedown','touchstart','pointerdown'].forEach(ev => btn.addEventListener(ev, begin));
+        ['mouseup','mouseleave','touchend','touchcancel','pointerup','pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+      });
+    }
+
+    function initSaveShareModals() {
+      byId('closeSaveModalBtn').addEventListener('click', closeSaveModal);
+      byId('saveModalBackdrop').addEventListener('click', (e) => { if (e.target === byId('saveModalBackdrop')) closeSaveModal(); });
+      byId('saveDocxBtn').addEventListener('click', () => state.pendingActionModule && saveAsFormat(state.pendingActionModule, 'docx'));
+      byId('savePdfBtn').addEventListener('click', () => state.pendingActionModule && saveAsFormat(state.pendingActionModule, 'pdf'));
+
+      byId('closeShareModalBtn').addEventListener('click', closeShareModal);
+      byId('shareModalBackdrop').addEventListener('click', (e) => { if (e.target === byId('shareModalBackdrop')) closeShareModal(); });
+      byId('shareOutlookBtn').addEventListener('click', () => state.pendingActionModule && doShareToTarget(state.pendingActionModule, 'outlook'));
+      byId('shareSystemBtn').addEventListener('click', () => state.pendingActionModule && doShareToTarget(state.pendingActionModule, 'system'));
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initBUOptions();
+      applyCommonDefaults();
+      initLogos();
+      persistCommonData();
+      initNavigation();
+      initCommonListeners();
+      initPhotoInputs();
+      initActionButtons();
+      initMailBodies();
+      initHoldToClear();
+      initSaveShareModals();
+      updateBadges();
+      updateNavButtons();
+      showScreen('homeScreen', { pushHistory: false, clearForward: false });
+    });
+  </script>
+</body>
+</html>
